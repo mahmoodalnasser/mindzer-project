@@ -1,1 +1,12 @@
-project-materials/
+/project-materials/
+/magento/
+/.agents/
+/.aws/
+/.codex/
+
+auth.json
+.env
+.env.*
+!.env.example
+*.key
+*.pem
