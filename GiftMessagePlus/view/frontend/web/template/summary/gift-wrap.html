@@ -1,0 +1,10 @@
+<!-- ko let: { segment: getSegment() } -->
+<!-- ko if: segment && segment.value > 0 -->
+<tr class="totals mindzer-gift-wrap">
+    <th class="mark" scope="row" data-bind="text: segment.title"></th>
+    <td class="amount">
+        <span class="price" data-bind="text: getValue(segment), attr: {'data-th': segment.title}"></span>
+    </td>
+</tr>
+<!-- /ko -->
+<!-- /ko -->

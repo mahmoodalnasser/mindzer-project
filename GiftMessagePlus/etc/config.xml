@@ -1,6 +1,11 @@
 <?xml version="1.0"?>
 <config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Store:etc/config.xsd">
     <default>
+        <sales>
+            <totals_sort>
+                <mindzer_giftwrap>90</mindzer_giftwrap>
+            </totals_sort>
+        </sales>
         <mindzer_giftmessage>
             <general>
                 <enabled>1</enabled>

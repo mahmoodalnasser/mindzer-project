@@ -1,4 +1,9 @@
 {
+    "quote_address": {
+        "column": {
+            "mindzer_giftwrap_amount": true
+        }
+    },
     "quote_item": {
         "column": {
             "mindzer_gift_message": true,

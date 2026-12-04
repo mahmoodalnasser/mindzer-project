@@ -5,7 +5,7 @@ The candidate brief gives one week for the assessment. Parts 1–3 are required 
 | Part | Current status | Actual time spent |
 | --- | --- | --- |
 | 1\. Project setup | Complete locally. Submission packaging is pending. | To record |
-| 2\. Gift Message Plus | In progress. Cart crash fixed and product form issue reproduced. | To record |
+| 2\. Gift Message Plus | Complete locally. Cart, fees, and saved order details verified. | To record |
 | 3\. Category performance | Preliminary timings captured. Profiling and fixes are pending. | To record |
 | 4\. Frequently Bought Together | Advanced. Implementation pending. | To record if attempted |
 | 5\. Supplier API | Advanced. Implementation pending. | To record if attempted |
@@ -76,7 +76,7 @@ These are single-request timings. For Part 3, collect repeated before-and-after 
 
 The laptop script covers the base Magento installation. The setup instructions for the submission still need to cover Hyvä, the child theme, the checkout fallback, and the custom modules.
 
-## Part 2 — Gift Message Plus in progress
+## Part 2 — Gift Message Plus complete locally
 
 ### Cart crash — fixed and verified
 
@@ -103,13 +103,63 @@ curl -ksS -o /dev/null -w 'Cart HTTP %{http_code}\n' \
 *   **Investigation and cause.** `bin/magento module:status Magento_Checkout` reported that Magento's checkout module was enabled. `bin/composer show hyva-themes/magento2-luma-checkout` reported that the fallback package was missing. The active Hyvä theme had no checkout implementation configured.
 *   **Fix.** Installed the Luma Checkout fallback with `bin/composer require hyva-themes/magento2-luma-checkout`, then ran `bin/magento setup:upgrade` and `bin/magento cache:flush`. The fallback uses Magento's standard checkout for the checkout route while the storefront continues to use the Mindzer Hyvä child theme. [Hyvä Luma Checkout setup guide](https://docs.hyva.io/hyva-checkout/faq/luma-checkout-faq.html)
 *   **Verification.** With a sample item in the same browser session, `/checkout/#shipping` showed the Luma shipping address form and an order summary with one item. Payment and order placement still need a test. Capture the installed fallback version with `bin/composer show hyva-themes/magento2-luma-checkout` for the final report.
-*   **Local evidence.** `references/image.png` shows the working shipping form. `references/image2.png` shows the earlier cart exception. Git ignores the screenshots.
+*   **Local evidence.** `references/image3.png` shows the working shipping form. `references/image2.png` shows the earlier cart exception. Git ignores the screenshots.
 
-### Product gift form — reproduced, investigation pending
+### Product gift form and cart data — fixed and verified
 
 *   **Reproduction.** Open Radiant Tee at `/radiant-tee.html` under the active Mindzer child theme. The product page returned **HTTP 200**, but the **Make it a gift** section, gift message field, and wrap checkbox were absent. The HTML check found no `mindzer-gift-form`, `mindzer_gift_message`, or `mindzer_gift_wrap` markers.
-*   **Next check.** The starter layout in `GiftMessagePlus/view/frontend/layout/catalog_product_view.xml` targets `product.info.gift.options`. Inspect the active Hyvä product layout to see whether that container exists and where to attach the gift block so its fields submit with the add-to-cart form.
-*   **Remaining verification.** Retest the cart in the browser. After the gift form renders, submit a message and wrapping choice, check the cart summary and wrapping fee, place a test order through the fallback checkout, and verify the saved gift details on the order in Admin. Continue investigating defects beyond the two reported symptoms. For each issue, record the symptom, how I found the cause, the root cause, the fix, and the verification result.
+*   **Missing form cause and fix.** The starter layout targeted `product.info.gift.options`. The installed Hyvä layout and template showed that Hyvä renders the children of `product.info.form` inside `product_addtocart_form`. Changed the layout to attach the gift block there. Both fields rendered on Radiant Tee and Fusion Backpack.
+*   **Gift data cause and fix.** After the form rendered, adding Fusion Backpack succeeded, but the cart omitted both gift options. Magento calls `Processor::prepare()`, while the plugin defined `afterPrepareItem()`. Renamed the hook to `afterPrepare()` so Magento saves the submitted data.
+*   **Verification.** PHP lint passed. The first command-line submission omitted the form-key cookie that Hyvä normally sets in the browser. After matching the browser’s field and cookie, the request reached the cart and exposed the plugin issue. With the fix applied, a fresh guest cart showed the product, message, and wrapped status on two requests.
+*   **Browser verification.** The form rendered, the product could be added, and the message and wrapping choice remained visible after reloading the cart.
+
+### Follow-up tests on gift options, fees, and order persistence
+
+| Case | Observed result |
+| --- | --- |
+| One wrapped Fusion Backpack | $59 subtotal and $69 total before shipping and tax |
+| Change wrapped quantity from one to two | $118 subtotal and $138 total |
+| Two backpacks without gift options | $118 subtotal and total |
+| Remove the wrapped line | Cart total returned to $0 |
+| Message only | Message displayed in the cart, no wrapped label, and $59 total |
+| Wrap only | Wrapped label displayed and $69 total |
+| Same SKU with different gift choices | Magento merged the two units into one line. The second message replaced the first, and adding the unwrapped unit removed the wrapping fee for the merged line. |
+| Checkout totals and offline test order | Checkout showed a $74 grand total for a $59 item, $10 wrapping, and $5 flat-rate shipping. Local order `000000004` was placed with Check / Money Order and saved a $74 grand total. |
+| Gift metadata on the order | The quote item retained both fields, but the saved order item had a null message and a wrap flag of 0. Loading the order through the Magento Admin gift block returned zero gift rows. |
+| Disable setting | Disabling at default scope hid the form and ignored submitted gift options on a fresh cart, which remained at $59. A previously wrapped cart still returned its old $69 total on a totals read while disabled. The setting was restored and the form reappeared. |
+
+The original cart and checkout API responses included the wrapping fee in their grand totals and had no separate `mindzer_giftwrap` total segment. The display and disable-setting fixes are documented below.
+
+### Fixes for mixed gift choices and order persistence
+
+*   **Cart line matching.** Magento compared the candidate product and its options before the gift plugin copied the submitted fields. Because gift choices were absent from that comparison, Magento reused the line and the second submission overwrote the first. The module now adds a quote option derived from the normalized message and wrap selection before Magento matches the item. Older gifted lines without that option are protected from plain additions.
+*   **Order data.** The observer subscribed to `sales_quote_submit_before`, but Magento dispatches `sales_model_service_quote_submit_before`. Updated the subscription so the observer copies the fields before Magento saves the order.
+*   **Failed retest.** Cleaning only the config and page caches left the product-type hook absent from Magento’s plugin list. The first retest still merged the lines. Cleaning all cache types refreshed the plugin registration.
+*   **Cart retest.** Two additions of Fusion Backpack with different messages and one wrap choice produced two lines, preserved both messages, and increased the $118 subtotal to $128. A further test confirmed that identical choices merge while a different message and a plain item stay separate. Three wrapped units contributed $30 after accounting for the sample-data discount.
+*   **Order retest.** Local test order `000000006` retained the message and wrap flag and saved a $74 grand total using Check / Money Order. Loading the saved order through Magento’s Admin gift block returned one wrapped item and its message.
+
+### Gift wrapping fee line — fixed and verified in totals and page output
+
+*   **Symptom.** In the before screenshot, `references/image4.png`, the Hyvä cart lists two wrapped items and jumps from a $104 subtotal to a $124 grand total. There is no row explaining the $20 charge.
+*   **Investigation and cause.** Magento’s collector already added the fee to the total. The total reader builds summary segments from the quote address on later requests, and the wrapping amount had no database column there. Both the Hyvä cart and Luma checkout also needed a renderer for the custom segment.
+*   **Fix.** Persisted the amount on the quote address and added a **Gift Wrapping** row to the Hyvä cart and Luma checkout. A one-time data patch marks active carts containing wrapped items for recalculation. The existing collector still calculates the amount once per totals calculation.
+*   **Failed attempt.** The first schema upgrade rejected a duplicate quote-address declaration. Removed the duplicate and reran the upgrade successfully.
+*   **Verification.** The same watch and backpack returned a $104 subtotal, $20 Gift Wrapping segment, and $124 grand total. After adding $10 shipping, checkout returned $134 with the same $20 wrapping segment. Quantity changes updated the line from $10 to $20, and an unwrapped cart or removal of the wrapped item returned no line. An isolated cart created before the upgrade recalculated and returned its wrapping segment. Verified the cart row markup, checkout component configuration, and checkout assets over HTTPS. The browser retest in `references/image.png` shows the $20 Gift Wrapping line between the $104 subtotal and $124 grand total, with both gift messages visible. Visual verification at checkout is still pending.
+
+### Existing cart after disabling gift wrapping — fixed and verified
+
+Used two separate guest carts with one wrapped $59 item in each and temporarily disabled Gift Message Plus at default scope. Before disabling, each total was $69 including $10 wrapping.
+
+*   A direct totals read and a Hyvä cart reload still showed $69 and a $10 wrapping segment while the feature was disabled.
+*   Changing the first cart to two units forced a recalculation. The subtotal and grand total were both $118, and the wrapping segment disappeared.
+*   On the second cart, submitting shipping information recalculated checkout to $64 ($59 item and $5 shipping), without the wrapping segment. The payment-information response also reported $64. No order was placed in this retest.
+*   Restored the original setting and verified that the product gift form reappeared.
+
+**Root cause and fix.** Magento reused the stored cart totals on read-only requests and applied the disabled setting when recalculating. The totals repository now recalculates before returning a disabled cart that still has a stored wrapping fee. This refreshes the response without saving the quote as a side effect of reading totals. Gift settings now use the quote’s store scope, matching the settings available in Admin.
+
+**Verification after the fix.** With wrapping disabled for the default store view, the first Hyvä cart reload and a direct totals request both returned $59 with no wrapping line. The gift form was hidden. Checkout showed $64 ($59 item plus $5 shipping), with no wrapping fee. Restoring the setting brought back the form and the existing cart’s original $10 fee.
+
+**Final regression.** Two backpacks with different gift selections remained separate, preserved both messages, and totaled $128 with one $10 wrapping fee. The watch-and-backpack cart still showed $20 wrapping and a $124 total, and checkout showed $134 with shipping. Test order `000000007` saved the correct message, wrap flag, and $74 grand total.
 
 ## Part 3 — Slow category pages
 

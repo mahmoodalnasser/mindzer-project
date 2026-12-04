@@ -16,6 +16,7 @@ use Mindzer\GiftMessagePlus\Model\Config;
 class GiftWrapFee extends AbstractTotal
 {
     public const CODE = 'mindzer_giftwrap';
+    public const AMOUNT_FIELD = self::CODE . '_amount';
 
     public $config;
     public $priceCurrency;
@@ -67,7 +68,7 @@ class GiftWrapFee extends AbstractTotal
 
     public function fetch(Quote $quote, Total $total)
     {
-        $amount = (float) $total->getData(self::CODE . '_amount');
+        $amount = (float) $total->getData(self::AMOUNT_FIELD);
         if ($amount <= 0) {
             return [];
         }

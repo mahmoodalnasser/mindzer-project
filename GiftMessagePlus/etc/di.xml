@@ -1,7 +1,16 @@
 <?xml version="1.0"?>
 <config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:ObjectManager/etc/config.xsd">
+    <type name="Magento\Quote\Model\Cart\CartTotalRepository">
+        <plugin name="mindzer_gift_message_refresh_disabled_fee" type="Mindzer\GiftMessagePlus\Plugin\Quote\RefreshDisabledGiftWrapTotal"/>
+    </type>
+    <type name="Magento\Catalog\Model\Product\Type\AbstractType">
+        <plugin name="mindzer_gift_message_distinguish_choices" type="Mindzer\GiftMessagePlus\Plugin\Quote\ItemProcessorPlugin"/>
+    </type>
     <type name="Magento\Quote\Model\Quote\Item\Processor">
         <plugin name="mindzer_gift_message_copy_request" type="Mindzer\GiftMessagePlus\Plugin\Quote\ItemProcessorPlugin"/>
+    </type>
+    <type name="Magento\Quote\Model\Quote\Item">
+        <plugin name="mindzer_gift_message_protect_legacy_choices" type="Mindzer\GiftMessagePlus\Plugin\Quote\ItemProcessorPlugin"/>
     </type>
     <type name="Mindzer\GiftMessagePlus\ViewModel\CartGiftSummary">
         <arguments>

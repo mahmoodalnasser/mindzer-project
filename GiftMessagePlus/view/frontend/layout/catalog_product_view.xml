@@ -1,14 +1,15 @@
 <?xml version="1.0"?>
 <page xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:View/Layout/etc/page_configuration.xsd">
     <body>
-        <referenceContainer name="product.info.gift.options">
+        <referenceBlock name="product.info.form">
             <block class="Magento\Framework\View\Element\Template"
                    name="mindzer.gift.form"
-                   template="Mindzer_GiftMessagePlus::product/gift-form.phtml">
+                   template="Mindzer_GiftMessagePlus::product/gift-form.phtml"
+                   after="-">
                 <arguments>
                     <argument name="view_model" xsi:type="object">Mindzer\GiftMessagePlus\ViewModel\ProductGiftForm</argument>
                 </arguments>
             </block>
-        </referenceContainer>
+        </referenceBlock>
     </body>
 </page>
