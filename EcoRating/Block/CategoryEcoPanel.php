@@ -3,34 +3,28 @@ declare(strict_types=1);
 
 namespace Mindzer\EcoRating\Block;
 
-use Magento\Catalog\Api\ProductRepositoryInterface;
+use Magento\Catalog\Model\Category;
+use Magento\Catalog\Model\Product;
 use Magento\Catalog\Model\Product\Attribute\Source\Status;
 use Magento\Catalog\Model\Product\Visibility;
 use Magento\Catalog\Model\ResourceModel\Product\CollectionFactory;
+use Magento\Framework\DataObject\IdentityInterface;
 use Magento\Framework\Registry;
 use Magento\Framework\View\Element\Template;
 use Magento\Framework\View\Element\Template\Context;
 use Mindzer\EcoRating\Model\EcoRatingCalculator;
 
-class CategoryEcoPanel extends Template
+class CategoryEcoPanel extends Template implements IdentityInterface
 {
-    public $registry;
-    public $collectionFactory;
-    public $productRepository;
-    public $calculator;
+    private array $productTags = [];
 
     public function __construct(
         Context $context,
-        Registry $registry,
-        CollectionFactory $collectionFactory,
-        ProductRepositoryInterface $productRepository,
-        EcoRatingCalculator $calculator,
+        private readonly Registry $registry,
+        private readonly CollectionFactory $collectionFactory,
+        private readonly EcoRatingCalculator $calculator,
         array $data = []
     ) {
-        $this->registry = $registry;
-        $this->collectionFactory = $collectionFactory;
-        $this->productRepository = $productRepository;
-        $this->calculator = $calculator;
         parent::__construct($context, $data);
     }
 
@@ -41,9 +35,11 @@ class CategoryEcoPanel extends Template
             return [];
         }
 
+        $storeId = (int) $this->_storeManager->getStore()->getId();
         $collection = $this->collectionFactory->create();
         $collection->addCategoryFilter($category)
-            ->addStoreFilter()
+            ->addStoreFilter($storeId)
+            ->addAttributeToSelect(['name', 'material', 'weight', 'eco_collection', 'performance_fabric'])
             ->addAttributeToFilter('status', Status::STATUS_ENABLED)
             ->addAttributeToFilter('visibility', ['in' => [
                 Visibility::VISIBILITY_IN_CATALOG,
@@ -51,10 +47,20 @@ class CategoryEcoPanel extends Template
             ]])
             ->setOrder('entity_id', 'ASC');
 
-        $storeId = (int) $this->_storeManager->getStore()->getId();
+        // Keep the panel's original ID sequence while loading the product data together.
+        $productIds = $collection->getAllIds();
+        if (!$productIds) {
+            return [];
+        }
+
+        $products = $collection->getItems();
         $ratings = [];
-        foreach ($collection->getAllIds() as $productId) {
-            $product = $this->productRepository->getById((int) $productId, false, $storeId, true);
+        foreach ($productIds as $productId) {
+            if (!isset($products[$productId])) {
+                continue;
+            }
+            $product = $products[$productId];
+            $this->productTags[$productId] = Product::CACHE_TAG . '_' . $productId;
             $ratings[] = [
                 'name' => (string) $product->getName(),
                 'rating' => $this->calculator->calculate($product),
@@ -63,5 +69,19 @@ class CategoryEcoPanel extends Template
         }
 
         return $ratings;
+    }
+
+    public function getIdentities(): array
+    {
+        $category = $this->registry->registry('current_category');
+        if (!$category) {
+            return [];
+        }
+
+        // Magento also invalidates a configurable parent's product tag when a child is saved.
+        return array_merge([
+            Category::CACHE_TAG . '_' . $category->getId(),
+            Product::CACHE_PRODUCT_CATEGORY_TAG . '_' . $category->getId(),
+        ], $this->productTags);
     }
 }

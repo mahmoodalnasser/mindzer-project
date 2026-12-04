@@ -4,10 +4,8 @@ declare(strict_types=1);
 namespace Mindzer\EcoRating\Model;
 
 use Magento\Catalog\Api\Data\ProductInterface;
-use Magento\Catalog\Api\ProductRepositoryInterface;
 use Magento\ConfigurableProduct\Model\Product\Type\Configurable;
-use Magento\Store\Model\StoreManagerInterface;
-use Mindzer\EcoRating\Model\EmissionCalculator;
+use Magento\Framework\App\CacheInterface;
 
 class EcoRatingCalculator
 {
@@ -17,6 +15,8 @@ class EcoRatingCalculator
     private const PERFORMANCE_FABRIC_MULTIPLIER = 1.15;
     private const MIN_CONFIDENCE = 0.5;
     private const LOW_CONFIDENCE_PENALTY = 1.1;
+    private const CONFIDENCE_CACHE_VERSION = 'MINDZER_ECO_RATING_CONFIDENCE_V1';
+    private const CONFIDENCE_CACHE_LIFETIME = 604800;
     private const MATERIAL_CO2_PER_KG = [
         'organic cotton' => 2.0,
         'hemp' => 1.8,
@@ -49,32 +49,27 @@ class EcoRatingCalculator
         'D' => 8.1,
     ];
 
-    public $productRepository;
-    public $storeManager;
-    public $emissionCalculator;
-
     public function __construct(
-        ProductRepositoryInterface $productRepository,
-        StoreManagerInterface $storeManager,
-        EmissionCalculator $emissionCalculator
+        private readonly EmissionCalculator $emissionCalculator,
+        private readonly CacheInterface $cache
     ) {
-        $this->productRepository = $productRepository;
-        $this->storeManager = $storeManager;
-        $this->emissionCalculator = $emissionCalculator;
     }
 
     public function calculate(ProductInterface $product): string
     {
         $variants = [$product];
         if ($product->getTypeId() === Configurable::TYPE_CODE) {
-            $variants = $product->getTypeInstance()->getUsedProducts($product) ?: [$product];
+            $variants = $product->getTypeInstance()->getUsedProductCollection($product)
+                ->addAttributeToSelect(['material', 'weight'])
+                ->addFilterByRequiredOptions()
+                ->setStoreId($product->getStoreId())
+                ->getItems() ?: [$product];
         }
 
-        $storeId = (int) $this->storeManager->getStore()->getId();
+        $parentMaterials = $this->getMaterials($product);
         $scores = [];
         foreach ($variants as $variant) {
-            $variant = $this->productRepository->getById((int) $variant->getId(), false, $storeId, true);
-            $materials = $this->getMaterials($variant) ?: $this->getMaterials($product);
+            $materials = $variant === $product ? $parentMaterials : ($this->getMaterials($variant) ?: $parentMaterials);
             $weight = max((float) $variant->getWeight(), self::MIN_WEIGHT_KG);
             $scores[] = $this->getCo2PerKg($materials) * $weight;
         }
@@ -87,11 +82,37 @@ class EcoRatingCalculator
             $co2 *= self::PERFORMANCE_FABRIC_MULTIPLIER;
         }
 
-        $confidence = $this->emissionCalculator->calculate($co2, (string) $product->getSku());
-        if ($confidence < self::MIN_CONFIDENCE) {
-            $co2 *= self::LOW_CONFIDENCE_PENALTY;
+        $rating = $this->getRating($co2);
+        $penalizedRating = $this->getRating($co2 * self::LOW_CONFIDENCE_PENALTY);
+        // Confidence only determines whether the penalty applies.
+        if ($rating === $penalizedRating) {
+            return $rating;
         }
 
+        return $this->hasLowConfidence($co2, (string) $product->getSku()) ? $penalizedRating : $rating;
+    }
+
+    private function hasLowConfidence(float $co2, string $sku): bool
+    {
+        $key = self::CONFIDENCE_CACHE_VERSION . '_' . hash('sha256', pack('E', $co2) . $sku);
+        $cached = $this->cache->load($key);
+        if ($cached === '0' || $cached === '1') {
+            return $cached === '1';
+        }
+
+        $lowConfidence = $this->emissionCalculator->calculate($co2, $sku) < self::MIN_CONFIDENCE;
+        $this->cache->save(
+            $lowConfidence ? '1' : '0',
+            $key,
+            [self::CONFIDENCE_CACHE_VERSION],
+            self::CONFIDENCE_CACHE_LIFETIME
+        );
+
+        return $lowConfidence;
+    }
+
+    private function getRating(float $co2): string
+    {
         foreach (self::THRESHOLDS as $rating => $limit) {
             if ($co2 <= $limit) {
                 return $rating;

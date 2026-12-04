@@ -6,7 +6,7 @@ The candidate brief gives one week for the assessment. Parts 1–3 are required 
 | --- | --- | --- |
 | 1\. Project setup | Complete locally. Submission packaging is pending. | To record |
 | 2\. Gift Message Plus | Complete locally. Cart, fees, and saved order details verified. | To record |
-| 3\. Category performance | Preliminary timings captured. Profiling and fixes are pending. | To record |
+| 3\. Category performance | Optimized and verified locally. Before-and-after timings recorded. | To record |
 | 4\. Frequently Bought Together | Advanced. Implementation pending. | To record if attempted |
 | 5\. Supplier API | Advanced. Implementation pending. | To record if attempted |
 
@@ -163,9 +163,14 @@ Used two separate guest carts with one wrapped $59 item in each and temporarily 
 
 ## Part 3 — Slow category pages
 
-The Part 1 smoke test captured initial timings and category URLs. The starting code disables page caching on the category layout, reloads products individually, and runs a 250,000-sample emission calculation for each rated product. These are candidates for profiling. Their individual impact is still unmeasured.
+Screened all 36 active category URLs. Twenty-four took at least two seconds and missed full-page cache on all three repeats. The full timings and request-level profiling are in [speed-test.md](speed-test.md).
 
-Before changing the code, record the evidence that identifies each bottleneck and collect repeated baseline timings. After the fix, use the same URLs, catalog data, request method, and comparable cache conditions. Report the measured before and after load times, the causes supported by the evidence, what changed, and any approaches that failed and why.
+*   **Product loading and simulation.** On Women’s Tops, each request loads 50 panel products and reloads 734 products or variants inside the calculator. The three-request median was 5.03 s for the calculator reloads and 7.09 s for the emissions simulations. Men’s Tees followed the same pattern with 12 rated products and 180 calculator reloads. The Men landing page ran neither operation.
+*   **Full-page cache.** Temporarily enabling caching for the panel turned repeat requests into cache hits without changing the rating HTML. Women’s Tops still took 13.60 s on the first request, then about 0.055 s on each repeat. The experiment shows why the calculation and product-loading costs must be addressed for first visits as well.
+*   **Fixes.** Load rating attributes with the category collection and read each configurable product’s eligible children from its linked collection, removing individual repository reloads. Run the original emissions simulation only when its penalty could change the grade. Cache that penalty decision by emissions input and SKU. Allow the category page to use full-page cache and tag it with its category and rated products. Magento invalidates a configurable parent’s product tag when a child is saved.
+*   **Failed attempt.** The first batch-loading implementation iterated the category collection directly. The rendered HTML comparison failed on 24 pages. Comparing the panel rows independently of their order showed that the same products, materials, and grades were present, but the collection iteration used a different sequence from the original product-ID query. I kept the original ID sequence and used it to look up the batch-loaded products. On retest, the panel HTML matched byte for byte across all 36 active category pages.
+*   **Performance after the fix.** The first request was faster on all 24 previously slow routes, and both repeat requests hit full-page cache on every route. Women’s Tops fell from 11.34 s to 1.25 s on the first request and roughly 0.10 s on repeat visits. Men’s Tops fell from 10.10 s to 4.07 s on the first optimized sweep and roughly 0.08 s on repeat visits. With confidence decisions already cached, three full-page rebuilds on Men’s Tops took 0.77–0.85 s. Four first requests in the optimized sweep still exceeded the two-second screening threshold.
+*   **Cache invalidation.** Saved a temporary weight change on a Radiant Tee variant. The cached Women’s Tees page rebuilt and the parent rating changed from A to E. Restoring the original weight invalidated the page again and restored grade A and the original panel HTML.
 
 ## Part 4 — Frequently Bought Together
 
