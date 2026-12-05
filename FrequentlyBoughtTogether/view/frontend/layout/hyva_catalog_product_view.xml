@@ -1,0 +1,17 @@
+<?xml version="1.0"?>
+<page xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:View/Layout/etc/page_configuration.xsd">
+    <head>
+        <script src="Mindzer_FrequentlyBoughtTogether::js/frequently-bought-together.js"/>
+    </head>
+    <body>
+        <referenceContainer name="product.info.additional">
+            <block class="Magento\Catalog\Block\Product\ProductList\Related"
+                   name="mindzer.frequently.bought.together"
+                   template="Mindzer_FrequentlyBoughtTogether::product/related.phtml">
+                <arguments>
+                    <argument name="view_model" xsi:type="object">Mindzer\FrequentlyBoughtTogether\ViewModel\RelatedItems</argument>
+                </arguments>
+            </block>
+        </referenceContainer>
+    </body>
+</page>

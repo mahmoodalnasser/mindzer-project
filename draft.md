@@ -7,7 +7,7 @@ The candidate brief gives one week for the assessment. Parts 1–3 are required 
 | 1\. Project setup | Complete locally. Submission packaging is pending. | To record |
 | 2\. Gift Message Plus | Complete locally. Cart, fees, and saved order details verified. | To record |
 | 3\. Category performance | Optimized and verified locally. Before-and-after timings recorded. | To record |
-| 4\. Frequently Bought Together | Advanced. Implementation pending. | To record if attempted |
+| 4\. Frequently Bought Together | Implemented and verified locally in Chromium. | To record |
 | 5\. Supplier API | Advanced. Implementation pending. | To record if attempted |
 
 ## Part 1 — Local setup complete
@@ -174,11 +174,12 @@ Screened all 36 active category URLs. Twenty-four took at least two seconds and 
 
 ## Part 4 — Frequently Bought Together
 
-*   Add a block to the product page showing up to three products from the main product’s Related Products list.
-*   Update the combined price immediately as related items are selected or deselected.
-*   Use one button to add the main product and all selected related products to the cart.
-*   Verify that the mini-cart updates without a page reload.
-*   Explain how Hyvä differs from Magento’s default Luma theme and how those differences shaped the implementation. Record what was implemented, how it was verified, and any failed attempts or defects.
+*   **Implementation.** Added `Mindzer_FrequentlyBoughtTogether` under `FrequentlyBoughtTogether/`. Its Hyvä product layout uses Magento’s Related Products collection and shows at most three catalog-visible, salable related items that Magento can add without further configuration. Products requiring their own configuration remain accessible from the standard related-products area. The main product can be configurable and retains its selections.
+*   **Pricing and cart.** The block shows a combined product price from Magento’s display prices. Checkboxes update it immediately, and it responds to the main product’s quantity and price events. The button submits the existing product form and the selected related IDs in one AJAX POST to Magento’s native Add to Cart action. The request preserves gift options, and the cart endpoint still calculates the authoritative quote totals.
+*   **Hyvä compared with Luma.** The storefront block uses Hyvä’s Alpine.js and Tailwind conventions rather than Luma’s Knockout observables and RequireJS components. After the AJAX POST, it dispatches `reload-customer-section-data`; the existing mini-cart receives the updated private content through `private-content-loaded`. Luma fallback remains configured for checkout. [Hyvä section data](https://docs.hyva.io/hyva-themes/writing-code/working-with-sectiondata.html) · [Hyvä product price events](https://docs.hyva.io/hyva-themes/writing-code/hyva-javascript-events.html)
+*   **Failed test setup.** The first fixture, Quest Lumaflex, had only two eligible related choices and could not exercise the three-selection case. Pursuit Lumaflex exposed three. The first configurable regression also matched a related item by its exact displayed name. Magento’s mini-cart included trailing whitespace in the name, so the retest compared the catalog ID and quantity.
+*   **Browser verification.** On Pursuit Lumaflex, fresh Chromium carts with zero, one, and three selections showed totals of **$16.00**, **$23.00**, and **$40.00**. Toggling an item off lowered the total immediately. Each scenario made one AJAX add-to-cart request, kept the product page loaded, and refreshed the mini-cart with exactly the expected items. A gift message and wrap choice still appeared on the main item in the cart.
+*   **Configurable verification.** Temporarily added one simple related item to Radiant Tee. Verified that missing size and color prevented submission, selecting both options and quantity two updated the live total to **$51.00**, and the mini-cart contained two configured tees and one related item. Removed the temporary catalog link after the test.
 
 ## Part 5 — Supplier catalog on the product page
 

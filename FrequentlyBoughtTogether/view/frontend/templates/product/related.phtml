@@ -1,0 +1,77 @@
+<?php
+declare(strict_types=1);
+
+use Hyva\Theme\ViewModel\ProductPrice;
+use Magento\Catalog\Pricing\Price\FinalPrice;
+use Magento\Catalog\Pricing\Price\TierPrice;
+
+$product = $block->getProduct();
+if (!$product || !$product->isSaleable()) {
+    return;
+}
+
+$items = $block->getData('view_model')->forCart($block->getItems());
+if (!$items) {
+    return;
+}
+
+$prices = $viewModels->require(ProductPrice::class);
+$productId = (int) $product->getId();
+$mainPrice = $prices->getPriceValue(FinalPrice::PRICE_CODE, $product);
+$linePrices = [];
+foreach ($items as $item) {
+    $related = $item['product'];
+    $quantity = $item['quantity'];
+    $unitPrice = $prices->getPriceValue(FinalPrice::PRICE_CODE, $related);
+    foreach ($prices->getTierPrices(TierPrice::PRICE_CODE, $related) as $tier) {
+        if ($quantity >= (float) $tier['price_qty']) {
+            $unitPrice = min($unitPrice, (float) $tier['website_price']);
+        }
+    }
+    $linePrices[(int) $related->getId()] = $unitPrice * $quantity;
+}
+$config = json_encode([
+    'mainPrice' => $mainPrice,
+    'relatedPrices' => $linePrices,
+    'errorMessage' => (string) __('Could not confirm the cart update. Check your cart before trying again.'),
+], JSON_THROW_ON_ERROR);
+?>
+<section id="mindzer-frequently-bought-together" aria-labelledby="mindzer-fbt-heading"
+         class="mt-6 p-4 border rounded"
+         data-config="<?= $escaper->escapeHtmlAttr($config) ?>"
+         x-data="initMindzerFrequentlyBoughtTogether()"
+         @update-product-final-price.window="mainPrice = Number($event.detail)"
+         @update-qty-<?= $productId ?>.window="setQuantity($event.detail)"
+         @update-custom-option-active.window="setOptionActive($event.detail)"
+         @update-custom-option-prices.window="optionPrices = $event.detail || {}">
+    <h2 id="mindzer-fbt-heading" class="text-lg font-semibold">
+        <?= $escaper->escapeHtml(__('Frequently Bought Together')) ?>
+    </h2>
+    <p class="mt-2"><?= $escaper->escapeHtml(__('Choose items to add with %1.', $product->getName())) ?></p>
+    <ul class="my-4 grid gap-3">
+        <?php foreach ($items as $item): ?>
+            <?php $related = $item['product']; $relatedId = (int) $related->getId(); ?>
+            <li class="flex items-center justify-between gap-3">
+                <label class="flex items-center gap-2">
+                    <input type="checkbox" value="<?= $relatedId ?>" x-model="selected" :disabled="busy">
+                    <span><?= $escaper->escapeHtml($related->getName()) ?>
+                        <?php if ($item['quantity'] !== 1.0): ?>
+                            <?= $escaper->escapeHtml(__('(Qty: %1)', $item['quantity'])) ?>
+                        <?php endif; ?>
+                    </span>
+                </label>
+                <span><?= $escaper->escapeHtml($prices->format($linePrices[$relatedId], false)) ?></span>
+            </li>
+        <?php endforeach; ?>
+    </ul>
+    <div class="flex items-center justify-between gap-3 font-semibold" aria-live="polite">
+        <span><?= $escaper->escapeHtml(__('Combined product price')) ?></span>
+        <span data-fbt-total x-text="formattedTotal()">
+            <?= $escaper->escapeHtml($prices->format($mainPrice, false)) ?>
+        </span>
+    </div>
+    <button class="btn btn-primary mt-4" type="button" @click="addSelection()" :disabled="busy">
+        <?= $escaper->escapeHtml(__('Add selection to cart')) ?>
+    </button>
+    <p role="alert" class="mt-2" x-text="error"></p>
+</section>
