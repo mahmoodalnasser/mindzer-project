@@ -5,7 +5,7 @@ set -euo pipefail
 project_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 magento_dir="$project_dir/magento"
 docker_magento_revision=10361ec8df8cc451f2ca419a6bb523af2dc77180
-magento_version=2.4.8-p5
+magento_version=2.4.9
 store_domain=mindzer.test
 
 if [[ -e "$magento_dir" || -L "$magento_dir" ]]; then

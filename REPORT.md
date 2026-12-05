@@ -10,14 +10,14 @@ I completed the Magento setup, repaired Gift Message Plus, and improved category
 | 4\. Frequently Bought Together | Implemented and verified locally in Chromium. | **~ 6 h** |
 | 5\. Supplier API | Implemented and verified locally against all 30 live products. | **~ 3.5 h** |
 
-The Part 1 figure is a retrospective hands-on estimate. Parts 2–5 use elapsed time between development milestones and include breaks and waiting. The child-theme commit also contains the first cart fix, so the Part 1 and Part 2 boundary is approximate. The Part 5 estimate ends at the final live-response code change.
+The Part 1 figure is a retrospective hands-on estimate. Parts 2–5 use elapsed time between development milestones and include breaks and waiting. The child-theme commit also contains the first cart fix, so the Part 1 and Part 2 boundary is approximate. The Part 5 estimate ends at the final live-response code change. These estimates exclude the final invoice regression and clean-install verification.
 
 ## Part 1 — Project setup
 
 ### Implementation and configuration
 
-*   Installed Magento Open Source **2.4.8-p5** in developer mode on Ubuntu Linux (amd64). Docker Engine was **29.10.1** and Compose was **5.8.0**.
-*   Used Docker Magento revision `10361ec8df8cc451f2ca419a6bb523af2dc77180`. The stack used PHP **8.4.28**, MariaDB **11.8**, OpenSearch **3**, RabbitMQ **4.3**, and Valkey **8.1**.
+*   The original implementation and performance measurements used Magento Open Source **2.4.8-p5** in developer mode on Ubuntu Linux (amd64). Docker Engine was **29.10.1** and Compose was **5.8.0**.
+*   The original stack used Docker Magento revision `10361ec8df8cc451f2ca419a6bb523af2dc77180`. The stack used PHP **8.4.28**, MariaDB **11.8**, OpenSearch **3**, RabbitMQ **4.3**, and Valkey **8.1**.
 *   Verified the Magento CLI version and healthy web, database, search, cache, and RabbitMQ containers. The storefront loaded in the browser. Signed in to Admin at `/admin` and verified sample products loaded.
 *   Installed Hyvä **1.5.5**. Built the **Mindzer Assessment** child theme stylesheet with Tailwind **4.3.5** and activated the theme at website scope.
 *   Confirmed both Mindzer modules are enabled and Magento reports that all modules are up to date.
@@ -26,7 +26,9 @@ The Part 1 figure is a retrospective hands-on estimate. Parts 2–5 use elapsed 
 
 | Issue | Investigation and root cause | Fix |
 | --- | --- | --- |
+| The original Magento pin stopped installing on a clean checkout | Composer resolved Magento 2.4.8-p5 but blocked its required 3.x JWT framework releases under its advisory policy. | Updated the fresh-install pin to Magento Open Source 2.4.9, which resolves the 4.x dependency with Composer advisory blocking enabled. The original store remains on 2.4.8-p5. |
 | Bootstrap advanced after a failed download | The Docker Magento download helper could report a failure in its output and still return a successful exit status. | Added a check for the installed Magento Composer package before setup. |
+| Product pages on the clean installation returned HTTP 500 | The layout reported a duplicate description block. Module status showed that Composer had installed the Hyvä packages, but their Magento modules were disabled. | Explicitly enabled the Hyvä theme and checkout modules, ran the schema upgrade and generated the Hyvä source configuration before building Tailwind. |
 | Child-theme assets could not be copied | Checking installed packages and the container filesystem confirmed the Hyvä parent theme was missing. | Installed Hyvä through the licensed Composer repository, then copied its web assets from the container and built the child theme stylesheet. |
 
 **Environment and sysadmin blockers.** An existing listener on host port `5672` prevented RabbitMQ and the Magento stack from starting. Publishing RabbitMQ on `127.0.0.1:5673` resolved the conflict while preserving port `5672` inside Docker. The browser also could not resolve `mindzer.test`. Adding the hostname to the browser host’s hosts file restored access. Both blockers were resolved through local infrastructure configuration.
@@ -43,7 +45,7 @@ When Composer prompts, enter your Adobe Commerce Marketplace public key as the u
 
 Open `https://mindzer.test/` and `https://mindzer.test/admin/` after setup. The local Admin account settings are in `magento/env/magento.env`.
 
-From the repository root, install Magento sample data and the same Hyvä packages used in the assessment. Enter the repository URL and key from the Hyvä Portal when prompted. Composer stores authentication locally.
+From the repository root, install Magento sample data and the Hyvä packages used in the assessment. Enter the repository URL and key from the Hyvä Portal when prompted. Composer stores authentication locally.
 
 ```
 cd magento
@@ -71,12 +73,15 @@ mkdir -p src/app/code/Mindzer src/app/design/frontend/Mindzer/assessment
 rsync -a ../EcoRating ../GiftMessagePlus ../FrequentlyBoughtTogether ../SupplierCatalog src/app/code/Mindzer/
 rsync -a ../themes/Mindzer/assessment/ src/app/design/frontend/Mindzer/assessment/
 
-bin/magento module:enable Mindzer_EcoRating Mindzer_GiftMessagePlus \
+bin/magento module:enable Hyva_Theme Hyva_CompatModuleFallback Hyva_Email \
+  Hyva_ThemeFallback Hyva_MollieThemeBundle Hyva_OrderCancellationWebapi \
+  Hyva_BaseLayoutReset Hyva_LumaCheckout Mindzer_EcoRating Mindzer_GiftMessagePlus \
   Mindzer_FrequentlyBoughtTogether Mindzer_SupplierCatalog &&
 bin/magento setup:upgrade &&
 bin/magento indexer:reindex
 
 tailwind_dir=app/design/frontend/Mindzer/assessment/web/tailwind
+bin/magento hyva:config:generate &&
 bin/npm --prefix "$tailwind_dir" ci &&
 bin/npm --prefix "$tailwind_dir" run build
 ```
@@ -90,7 +95,7 @@ bin/magento module:status Mindzer_EcoRating Mindzer_GiftMessagePlus \
 bin/magento setup:db:status
 ```
 
-These commands combine the setup steps verified in the local environment. I verified the running installation and the deployed features. A second fresh-clone run of the entire sequence was outside the verification performed.
+I repeated the installation from a separate clean checkout on Magento 2.4.9, with fresh database and application volumes. The verification stack used a distinct Compose project, loopback ports, and a local test certificate so it could run alongside the original store. I reused the existing authorized Composer credentials and applied the website theme through Magento’s configuration model. The clean store reported all modules up to date. Chromium opened the homepage and empty cart, rendered 50 Women’s Tops and 48 Men’s Tops ratings, verified one-click related-item addition and the mini-cart refresh, and matched all 30 supplier names and BHD prices. Three guest orders on 2.4.9 repeated the $74, $64, and $143 invoice and refund checks. The historical performance measurements below refer to the original 2.4.8-p5 store.
 
 | To verify | Open |
 | --- | --- |
@@ -163,7 +168,7 @@ Three new guest Check / Money Order purchases of Fusion Backpack were placed thr
 | 000000009, one plain unit | $64 | $64 | $64 |
 | 000000010, two wrapped units | $143 | $74 and $69 | $74 and $69 |
 
-The two-unit order includes $5 shipping once. A full invoice prepared for historical order 000000007 also came to $74 after migration. Historical orders whose original quote amount cannot be recovered require individual reconciliation. The invoicing and refund regression can be repeated from the Magento root with three fresh local test orders matching these rows.
+The two-unit order includes $5 shipping once. A full invoice prepared for historical order 000000007 also came to $74 after migration. Historical orders whose original quote amount cannot be recovered require individual reconciliation. The invoicing and refund regression can be repeated from the Magento root with three fresh local Check / Money Order purchases matching these rows. Use a $5 shipping method on each order, including the two-unit order.
 
 ```sh
 php app/code/Mindzer/GiftMessagePlus/Test/verify-sales-totals.php WRAPPED_ORDER PLAIN_ORDER TWO_WRAPPED_ORDER
