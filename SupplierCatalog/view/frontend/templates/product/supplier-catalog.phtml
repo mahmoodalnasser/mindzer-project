@@ -1,0 +1,28 @@
+<?php
+declare(strict_types=1);
+
+if (!$block->getData('view_model')->isEnabled()) {
+    return;
+}
+?>
+<section id="mindzer-supplier-catalog" class="mt-6 p-4 border rounded"
+         aria-labelledby="mindzer-supplier-heading"
+         data-catalog-url="<?= $escaper->escapeUrl($block->getUrl('mindzer_supplier/products/index', ['_nosid' => true])) ?>"
+         x-data="initMindzerSupplierCatalog()">
+    <h2 id="mindzer-supplier-heading" class="text-lg font-semibold">
+        <?= $escaper->escapeHtml(__('Supplier Products')) ?>
+    </h2>
+    <div role="status" class="mt-2">
+        <template x-if="status === 'loading'"><p><?= $escaper->escapeHtml(__('Loading supplier products…')) ?></p></template>
+        <template x-if="status === 'unavailable'"><p><?= $escaper->escapeHtml(__('Supplier products are temporarily unavailable.')) ?></p></template>
+        <template x-if="status === 'empty'"><p><?= $escaper->escapeHtml(__('No supplier products are available.')) ?></p></template>
+    </div>
+    <ul class="grid gap-3" data-supplier-products>
+        <template x-for="(product, index) in products" :key="index">
+            <li class="flex items-center justify-between gap-3 py-2 border-b">
+                <span x-text="product.name"></span>
+                <span x-text="[product.price, product.currency].filter(Boolean).join(' ')"></span>
+            </li>
+        </template>
+    </ul>
+</section>
