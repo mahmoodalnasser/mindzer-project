@@ -41,9 +41,13 @@ window.initMindzerFrequentlyBoughtTogether = function () {
             return hyva.formatPrice((this.mainPrice + options) * this.quantity + extras);
         },
 
+        canAddSelection() {
+            return !this.busy && this.selected.length > 0;
+        },
+
         async addSelection() {
             const form = this.productForm();
-            if (this.busy || !form || !form.reportValidity()) {
+            if (!this.canAddSelection() || !form || !form.reportValidity()) {
                 return;
             }
 

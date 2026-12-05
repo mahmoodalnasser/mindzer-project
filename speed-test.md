@@ -95,7 +95,7 @@ All 36 active routes returned HTTP 200.
 Timed the deployed panel and calculator with temporary PHP `hrtime()` measurements. Each URL was requested three times. The panel timer covers ID lookup, product loads, variant lookup and loads, emissions simulation, and rating and material processing. Category total is the curl response duration, while component times are measured in PHP. The profiled PHP files were restored afterward.
 
 | Endpoint | Run | Page total (s) | Panel (s) | Product ID query (ms) | Panel product loads (s) | Variant lookup (ms) | Calculator product reloads | Calculator product reloads (s) | Simulation (s) |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `/women/tops-women.html` | 1 | 16.550 | 15.483 | 0.95 | 0.845 | 42.60 | 734 | 5.816 | 7.665 |
 | `/women/tops-women.html` | 2 | 14.558 | 13.805 | 1.03 | 0.722 | 38.74 | 734 | 5.028 | 7.092 |
 | `/women/tops-women.html` | 3 | 14.983 | 13.424 | 1.13 | 0.678 | 38.74 | 734 | 4.915 | 6.904 |
@@ -111,7 +111,7 @@ Timed the deployed panel and calculator with temporary PHP `hrtime()` measuremen
 Restored the original PHP and temporarily changed the deployed category block from `cacheable="false"` to `cacheable="true"`. Cleared full-page cache before the first request for each URL. The ratings panel HTML matched the original for all samples, including the two cache hits on each rated page. The original layout was restored afterward.
 
 | Endpoint | Run 1 (s) | Run 2 (s) | Run 3 (s) | Cache results | Ratings shown |
-| --- | ---: | ---: | ---: | --- | ---: |
+| --- | --- | --- | --- | --- | --- |
 | `/women/tops-women.html` | 13.598516 | 0.056164 | 0.054975 | MISS, HIT, HIT | 50 |
 | `/men/tops-men/tees-men.html` | 3.770337 | 0.057356 | 0.053565 | MISS, HIT, HIT | 12 |
 | `/men.html` | 0.228919 | 0.053320 | 0.049742 | MISS, HIT, HIT | 0 |
@@ -123,7 +123,7 @@ Women’s Tops showed 50 ratings and made 50 product repository loads in the pan
 The rating panel stayed enabled. The HTTP test requested each previously slow URL three times. Request 1 missed full-page cache, and requests 2 and 3 hit it. The original sweep cleared full-page cache before the run, as did this run. Each sweep used distinct category URLs and the same local sample catalog. The optimized confidence cache started empty and could be populated by products shared across categories during the sweep.
 
 | Endpoint | Before first (s) | Before repeat median (s) | After 1 (s) | After 2 (s) | After 3 (s) |
-| --- | ---: | ---: | ---: | ---: | ---: |
+| --- | --- | --- | --- | --- | --- |
 | `/collections/eco-friendly.html` | 5.506385 | 3.717946 | 2.073985 | 0.077466 | 0.079422 |
 | `/collections/erin-recommends.html` | 4.571286 | 4.207630 | 2.535476 | 0.081677 | 0.078625 |
 | `/collections/performance-fabrics.html` | 5.033441 | 4.677856 | 2.034440 | 0.086889 | 0.080721 |
@@ -158,7 +158,7 @@ All 36 active category URLs returned HTTP 200, with byte-for-byte identical rati
 Cleared full-page cache before each of these nine requests after the optimized sweep. All nine were full-page cache misses. The confidence decision cache stayed warm.
 
 | Endpoint | Rebuild 1 (s) | Rebuild 2 (s) | Rebuild 3 (s) |
-| --- | ---: | ---: | ---: |
+| --- | --- | --- | --- |
 | `/men/tops-men.html` | 0.848685 | 0.774224 | 0.793627 |
 | `/women/tops-women.html` | 0.821486 | 1.150355 | 0.903804 |
 | `/men/tops-men/tees-men.html` | 0.478006 | 0.561837 | 0.469066 |

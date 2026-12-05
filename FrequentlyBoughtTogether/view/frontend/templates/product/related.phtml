@@ -70,7 +70,8 @@ $config = json_encode([
             <?= $escaper->escapeHtml($prices->format($mainPrice, false)) ?>
         </span>
     </div>
-    <button class="btn btn-primary mt-4" type="button" @click="addSelection()" :disabled="busy">
+    <button class="btn btn-primary mt-4 disabled:opacity-75"
+            type="button" disabled @click="addSelection()" :disabled="!canAddSelection()">
         <?= $escaper->escapeHtml(__('Add selection to cart')) ?>
     </button>
     <p role="alert" class="mt-2" x-text="error"></p>
