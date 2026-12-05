@@ -1,7 +1,8 @@
 {
     "quote_address": {
         "column": {
-            "mindzer_giftwrap_amount": true
+            "mindzer_giftwrap_amount": true,
+            "base_mindzer_giftwrap_amount": true
         }
     },
     "quote_item": {
@@ -14,6 +15,24 @@
         "column": {
             "mindzer_gift_message": true,
             "mindzer_gift_wrap": true
+        }
+    },
+    "sales_order": {
+        "column": {
+            "mindzer_giftwrap_amount": true,
+            "base_mindzer_giftwrap_amount": true
+        }
+    },
+    "sales_invoice_item": {
+        "column": {
+            "mindzer_giftwrap_amount": true,
+            "base_mindzer_giftwrap_amount": true
+        }
+    },
+    "sales_creditmemo_item": {
+        "column": {
+            "mindzer_giftwrap_amount": true,
+            "base_mindzer_giftwrap_amount": true
         }
     }
 }

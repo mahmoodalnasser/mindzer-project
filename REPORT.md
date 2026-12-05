@@ -142,6 +142,7 @@ These were initial observations. The repeated before-and-after measurements are 
 | Gift choices disappeared after adding an item | Once the form rendered, the cart still omitted both fields. Magento calls `Processor::prepare()`, and the plugin defined `afterPrepareItem()`. | Renamed the hook to `afterPrepare()` so Magento saves submitted gift data. |
 | Adding the same SKU with different gift choices overwrote the first line | Magento matched items before the gift plugin copied the fields. The choices were absent from item matching. Cleaning only the config and page caches during the first retest also left the new plugin registration stale. | Added a quote option derived from the normalized message and wrap choice before matching, protected legacy gifted lines from plain additions, and refreshed all cache types. |
 | Gift metadata was missing on saved orders | The quote retained both fields, but the order item lost them. The observer subscribed to `sales_quote_submit_before`, while Magento dispatches `sales_model_service_quote_submit_before`. | Updated the event subscription so the observer copies the fields before order persistence. |
+| A $74 wrapped order produced a $64 invoice | Preparing an invoice for order 000000007 reproduced the missing $10. The quote collector charged wrapping, but the order had no fee snapshot and Magento had no invoice or credit-memo collector for it. | Persist the order and base currency amounts at purchase. Allocate the saved fee to invoiced wrapped units and refund only amounts previously invoiced. Recover historical fees where the original quote address still matches the order. |
 | Wrapping increased the grand total without a fee row | The collector added the fee, but the quote address had no persisted amount for later totals reads. The Hyvä cart and Luma checkout also lacked renderers for the segment. The first schema upgrade rejected a duplicate quote-address declaration. | Removed the duplicate declaration, persisted the amount, added both renderers and marked existing wrapped carts for recalculation. |
 | A previously wrapped cart still showed a fee after wrapping was disabled | A read-only request returned the stored $69 total, while changing quantity or submitting shipping forced recalculation and removed the $10 fee. | Recalculate stale disabled-cart totals when read, without saving the quote as a side effect. Resolve the setting at the quote’s store scope. |
 
@@ -153,6 +154,20 @@ These were initial observations. The repeated before-and-after measurements are 
 *   **Order persistence.** A Check / Money Order test order saved the message and wrap flag. The Magento Admin gift block showed the wrapped item and its message.
 *   **Disabled wrapping.** With wrapping disabled for the default store view, the first Hyvä cart reload and a direct totals request both returned $59 with no wrapping line. The gift form was hidden. Checkout showed $64 ($59 item plus $5 shipping), with no wrapping fee. Restoring the setting brought back the form and the existing cart’s original $10 fee.
 *   **Final regression.** Two backpacks with different gift selections remained separate, preserved both messages, and totaled $128 with one $10 wrapping fee. The watch-and-backpack cart still showed $20 wrapping and a $124 total, and checkout showed $134 with shipping. Test order `000000007` saved the correct message, wrap flag, and $74 grand total.
+
+Three new guest Check / Money Order purchases of Fusion Backpack were placed through Chromium. Magento's invoice and credit-memo services reconciled the following totals in a database transaction that was rolled back after verification.
+
+| Order | Checkout and order | Invoices | Refunds |
+| --- | --- | --- | --- |
+| 000000008, one wrapped unit | $74 | $74 | $74 |
+| 000000009, one plain unit | $64 | $64 | $64 |
+| 000000010, two wrapped units | $143 | $74 and $69 | $74 and $69 |
+
+The two-unit order includes $5 shipping once. A full invoice prepared for historical order 000000007 also came to $74 after migration. Historical orders whose original quote amount cannot be recovered require individual reconciliation. The invoicing and refund regression can be repeated from the Magento root with three fresh local test orders matching these rows.
+
+```sh
+php app/code/Mindzer/GiftMessagePlus/Test/verify-sales-totals.php WRAPPED_ORDER PLAIN_ORDER TWO_WRAPPED_ORDER
+```
 
 ## Part 3 — Category performance
 

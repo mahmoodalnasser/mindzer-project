@@ -21,6 +21,11 @@ class CopyGiftDataToOrder implements ObserverInterface
             return;
         }
 
+        $address = $quote->isVirtual() ? $quote->getBillingAddress() : $quote->getShippingAddress();
+        foreach (['mindzer_giftwrap_amount', 'base_mindzer_giftwrap_amount'] as $field) {
+            $order->setData($field, (float) $address->getData($field));
+        }
+
         foreach ($order->getAllItems() as $orderItem) {
             $quoteItem = $quote->getItemById($orderItem->getQuoteItemId());
             if (!$quoteItem) {
